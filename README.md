@@ -48,18 +48,18 @@ Debug akan mencetak event/axis controller dan aktivitas audio ke stderr. Kalau c
 
 ## Fitur yang sudah ada
 
-- Latar bergulir dengan palet berbeda tiap stage, rumput, dan awan acak.
+- **Variasi stage lewat `StageConfig`**: tiap stage punya nama, palet, formasi musuh, peluang elite, jeda wave, dan jumlah wave sebelum boss.
 - Musuh bergaya WWII: **Zero** (formasi V/barisan), **Betty** (bomber twin-engine, spread 3 arah), **Val** (dive bomber yang menyusul pemain).
-- Musuh bisa menembak aim ke pemain.
+- Musuh bisa menembak aim ke pemain. Sebagian musuh bisa jadi **elite** (HP lebih tinggi, warna emas, score dobel, drop pickup pasti).
 - Power-up: `P` (naikkan level tembakan), `S` (shield), `V` (speed), `1UP`.
-- Musuh yang dihancurkan memberi score; setiap 3 wave muncul boss yang berganti per stage: **Ironclad → Sky Fortress → Serpent → Leviathan** (loop), masing-masing dengan sprite, HP, kecepatan, dan 4 pola tembakan sendiri + HP bar. Banner `WARNING: NAMA BOSS!` muncul saat boss datang.
+- Musuh yang dihancurkan memberi score; setelah 3–4 wave muncul boss yang berganti per stage: **Ironclad → Sky Fortress → Serpent → Leviathan** (loop), masing-masing dengan sprite, HP, kecepatan, dan 4 pola tembakan sendiri + HP bar. Banner `WARNING: NAMA BOSS!` muncul saat boss datang. Saat HP tinggal setengah, boss masuk **fase marah**: lebih cepat, pola tembakan berubah, core memerah, dan banner `ENRAGED!` muncul.
 - Nyawa, respawn + invulnerability, stage clear, game over, HUD.
 - **Checkpoint tiap stage**: mati di stage 2 akan retry dari stage 2 (score, power, dan speed dikembalikan ke kondisi awal stage itu). Nyawa saat retry minimal 3, meski checkpoint-nya tersisa 1. Mulai dari title tetap fresh dari stage 1.
 - Overlay (title, warning boss, pause, game over) pakai font arcade `Press Start 2P`, rata tengah otomatis + shadow. Layar game over punya panel kontras dan menampilkan `RETRY FROM STAGE`.
 - Kontrol keyboard **dan gamepad generik/SNES-like** (D-pad, A/B/X/Y, Start/Select) lewat `gilrs`.
 - SFX: tembak, kena musuh, ledakan, player kena, pickup, loop, warning boss, stage clear.
 - BGM chiptune 8 detik yang loop selama stage berjalan; auto-stop saat game over.
-- Latar bergulir dengan **palet berbeda tiap stage** (hijau tua → teal → biru tua → zaitun → plum, lalu berulang): rumput, pita lahan, dan beberapa awan dengan tiga siluet acak yang melayang turun lurus. Semua palet sengaja gelap supaya peluru terang tetap jelas.
+- Latar bergulir dengan **palet berbeda tiap stage** (hijau tua → teal → biru tua → zaitun → plum, lalu berulang): rumput, pita lahan, dan beberapa awan dengan tiga siluet acak yang melayang turun lurus. Semua palet sengaja gelap supaya peluru terang tetap jelas. Banner `STAGE N: NAMA` muncul setiap kali stage dimulai.
 
 ## Sprite sheet
 

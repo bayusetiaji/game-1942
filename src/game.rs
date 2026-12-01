@@ -31,38 +31,92 @@ struct StagePalette {
     cloud: Color,
 }
 
-/// Cycles through five moods; stages 6+ repeat the sequence.
-fn stage_palette(stage: u32) -> StagePalette {
+#[derive(Clone, Copy)]
+enum Formation {
+    Classic,
+    Pincer,
+    Wall,
+    Dive,
+    Convoy,
+}
+
+/// All stage-specific tuning in one place. Stages 6+ repeat the sequence.
+#[derive(Clone, Copy)]
+struct StageConfig {
+    name: &'static str,
+    palette: StagePalette,
+    formation: Formation,
+    elite_chance: f32,
+    wave_gap: f32,
+    waves_before_boss: u32,
+}
+
+fn stage_config(stage: u32) -> StageConfig {
     let presets = [
-        StagePalette {
-            base: Color::new(0.08, 0.21, 0.12, 1.0),
-            band: Color::new(0.03, 0.11, 0.06, 1.0),
-            grass: Color::new(0.40, 0.75, 0.38, 1.0),
-            cloud: Color::new(0.90, 0.95, 1.0, 1.0),
+        StageConfig {
+            name: "GREEN PATROL",
+            palette: StagePalette {
+                base: Color::new(0.08, 0.21, 0.12, 1.0),
+                band: Color::new(0.03, 0.11, 0.06, 1.0),
+                grass: Color::new(0.40, 0.75, 0.38, 1.0),
+                cloud: Color::new(0.90, 0.95, 1.0, 1.0),
+            },
+            formation: Formation::Classic,
+            elite_chance: 0.06,
+            wave_gap: 2.4,
+            waves_before_boss: 3,
         },
-        StagePalette {
-            base: Color::new(0.05, 0.18, 0.22, 1.0),
-            band: Color::new(0.02, 0.09, 0.12, 1.0),
-            grass: Color::new(0.30, 0.70, 0.62, 1.0),
-            cloud: Color::new(0.88, 0.96, 1.0, 1.0),
+        StageConfig {
+            name: "TEAL PINCER",
+            palette: StagePalette {
+                base: Color::new(0.05, 0.18, 0.22, 1.0),
+                band: Color::new(0.02, 0.09, 0.12, 1.0),
+                grass: Color::new(0.30, 0.70, 0.62, 1.0),
+                cloud: Color::new(0.88, 0.96, 1.0, 1.0),
+            },
+            formation: Formation::Pincer,
+            elite_chance: 0.10,
+            wave_gap: 2.2,
+            waves_before_boss: 3,
         },
-        StagePalette {
-            base: Color::new(0.12, 0.12, 0.26, 1.0),
-            band: Color::new(0.06, 0.06, 0.15, 1.0),
-            grass: Color::new(0.55, 0.55, 0.85, 1.0),
-            cloud: Color::new(0.92, 0.92, 1.0, 1.0),
+        StageConfig {
+            name: "NIGHT WALL",
+            palette: StagePalette {
+                base: Color::new(0.12, 0.12, 0.26, 1.0),
+                band: Color::new(0.06, 0.06, 0.15, 1.0),
+                grass: Color::new(0.55, 0.55, 0.85, 1.0),
+                cloud: Color::new(0.92, 0.92, 1.0, 1.0),
+            },
+            formation: Formation::Wall,
+            elite_chance: 0.12,
+            wave_gap: 2.0,
+            waves_before_boss: 3,
         },
-        StagePalette {
-            base: Color::new(0.22, 0.18, 0.09, 1.0),
-            band: Color::new(0.11, 0.08, 0.03, 1.0),
-            grass: Color::new(0.75, 0.66, 0.32, 1.0),
-            cloud: Color::new(1.0, 0.96, 0.86, 1.0),
+        StageConfig {
+            name: "DUST DIVERS",
+            palette: StagePalette {
+                base: Color::new(0.22, 0.18, 0.09, 1.0),
+                band: Color::new(0.11, 0.08, 0.03, 1.0),
+                grass: Color::new(0.75, 0.66, 0.32, 1.0),
+                cloud: Color::new(1.0, 0.96, 0.86, 1.0),
+            },
+            formation: Formation::Dive,
+            elite_chance: 0.14,
+            wave_gap: 1.9,
+            waves_before_boss: 4,
         },
-        StagePalette {
-            base: Color::new(0.20, 0.09, 0.18, 1.0),
-            band: Color::new(0.10, 0.04, 0.09, 1.0),
-            grass: Color::new(0.78, 0.42, 0.62, 1.0),
-            cloud: Color::new(1.0, 0.92, 0.98, 1.0),
+        StageConfig {
+            name: "PLUM CONVOY",
+            palette: StagePalette {
+                base: Color::new(0.20, 0.09, 0.18, 1.0),
+                band: Color::new(0.10, 0.04, 0.09, 1.0),
+                grass: Color::new(0.78, 0.42, 0.62, 1.0),
+                cloud: Color::new(1.0, 0.92, 0.98, 1.0),
+            },
+            formation: Formation::Convoy,
+            elite_chance: 0.16,
+            wave_gap: 1.8,
+            waves_before_boss: 4,
         },
     ];
     let index = (stage.saturating_sub(1) as usize) % presets.len();
@@ -188,7 +242,8 @@ impl Game {
         self.wave_timer = 1.2;
         self.bg_scroll = 0.0;
         self.flash = 0.0;
-        self.banner = None;
+        let config = stage_config(self.stage);
+        self.banner = Some((format!("STAGE {}: {}", self.stage, config.name), 1.8));
         self.paused = false;
         self.audio.set_bgm_enabled(true);
     }
@@ -266,6 +321,7 @@ impl Game {
         let w = screen_width();
         let h = screen_height();
         let scroll = 60.0 + self.stage as f32 * 8.0;
+        let config = stage_config(self.stage);
 
         self.bg_scroll += scroll * 0.9 * dt;
 
@@ -274,9 +330,9 @@ impl Game {
             if self.wave_timer <= 0.0 {
                 self.spawn_wave(w);
                 self.wave += 1;
-                self.wave_timer =
-                    (2.4 - self.stage as f32 * 0.12).max(1.1) + self.rng.range(-0.2, 0.2);
-                if self.wave >= 3 {
+                self.wave_timer = (config.wave_gap - self.stage as f32 * 0.04).max(1.1)
+                    + self.rng.range(-0.2, 0.2);
+                if self.wave >= config.waves_before_boss {
                     let boss = Boss::new(w, self.stage);
                     let banner = format!("WARNING: {}!", boss.name());
                     self.boss = Some(boss);
@@ -315,7 +371,25 @@ impl Game {
         }
 
         self.resolve_player_bullets();
-        let boss_defeated = self.resolve_boss_bullets();
+        let (boss_defeated, boss_enraged) = self.resolve_boss_bullets();
+        if boss_enraged {
+            let name = self.boss.as_ref().map(|b| b.name()).unwrap_or("BOSS");
+            self.audio.play(Sfx::Warning);
+            self.banner = Some((format!("{} ENRAGED!", name), 1.4));
+            let pos = self
+                .boss
+                .as_ref()
+                .map(|b| b.pos)
+                .unwrap_or(Vec2::new(w * 0.5, 100.0));
+            burst(
+                &mut self.particles,
+                &mut self.rng,
+                pos,
+                28,
+                Color::new(1.0, 0.35, 0.18, 1.0),
+                210.0,
+            );
+        }
         self.resolve_damage();
         self.collect_pickups();
 
@@ -354,49 +428,128 @@ impl Game {
     }
 
     fn spawn_wave(&mut self, w: f32) {
-        let kind = (self.wave + self.stage) % 4;
-        match kind {
-            0 => {
-                for i in -2i32..=2 {
-                    let x = w * 0.5 + i as f32 * 54.0;
-                    let y = -45.0 - (2 - i.abs()) as f32 * 38.0;
-                    self.enemies.push(Enemy::zero(x, y, i as f32 * 0.35));
-                }
-            }
-            1 => {
-                for row in 0..2 {
-                    for col in 0..5 {
-                        let x = 48.0 + col as f32 * (w - 96.0) / 4.0;
-                        let y = -45.0 - row as f32 * 48.0;
-                        self.enemies
-                            .push(Enemy::zero(x, y, col as f32 * 0.4 + row as f32));
+        let config = stage_config(self.stage);
+        let first_new = self.enemies.len();
+
+        match config.formation {
+            Formation::Classic => {
+                let kind = self.wave % 4;
+                match kind {
+                    0 => {
+                        for i in -2i32..=2 {
+                            let x = w * 0.5 + i as f32 * 54.0;
+                            let y = -45.0 - (2 - i.abs()) as f32 * 38.0;
+                            self.enemies.push(Enemy::zero(x, y, i as f32 * 0.35));
+                        }
+                    }
+                    1 => {
+                        for row in 0..2 {
+                            for col in 0..5 {
+                                let x = 48.0 + col as f32 * (w - 96.0) / 4.0;
+                                let y = -45.0 - row as f32 * 48.0;
+                                self.enemies
+                                    .push(Enemy::zero(x, y, col as f32 * 0.4 + row as f32));
+                            }
+                        }
+                    }
+                    2 => {
+                        for i in -1i32..=1 {
+                            self.enemies.push(Enemy::betty(
+                                w * 0.5 + i as f32 * 96.0,
+                                -55.0 - (i.abs() as f32) * 30.0,
+                                i as f32,
+                            ));
+                        }
+                        for i in -2..=2 {
+                            self.enemies.push(Enemy::zero(
+                                w * 0.5 + i as f32 * 42.0,
+                                -130.0,
+                                i as f32 * 0.3,
+                            ));
+                        }
+                    }
+                    _ => {
+                        for i in 0..5 {
+                            self.enemies.push(Enemy::val(
+                                self.rng.range(50.0, w - 50.0),
+                                -35.0 - i as f32 * 58.0,
+                                i as f32 * 0.22,
+                            ));
+                        }
                     }
                 }
             }
-            2 => {
-                for i in -1i32..=1 {
-                    self.enemies.push(Enemy::betty(
-                        w * 0.5 + i as f32 * 96.0,
-                        -55.0 - (i.abs() as f32) * 30.0,
-                        i as f32,
+            Formation::Pincer => {
+                let swap = self.wave % 2 == 0;
+                for side in [-1.0f32, 1.0] {
+                    let dir = if swap { -side } else { side };
+                    let x = if dir > 0.0 { -30.0 } else { w + 30.0 };
+                    for i in 0..3 {
+                        self.enemies
+                            .push(Enemy::flanker(x, -40.0 - i as f32 * 52.0, dir));
+                    }
+                }
+                if self.wave % 2 == 1 {
+                    for i in -1i32..=1 {
+                        self.enemies.push(Enemy::val(
+                            w * 0.5 + i as f32 * 110.0,
+                            -60.0,
+                            i as f32 * 0.3,
+                        ));
+                    }
+                }
+            }
+            Formation::Wall => {
+                let gap = (self.wave % 6) as i32;
+                for col in 0..6 {
+                    if col as i32 == gap {
+                        continue;
+                    }
+                    let x = 40.0 + col as f32 * (w - 80.0) / 5.0;
+                    let y = -40.0 - (col % 2) as f32 * 34.0;
+                    self.enemies.push(Enemy::zero(x, y, col as f32 * 0.5));
+                }
+                if self.wave % 2 == 0 {
+                    self.enemies.push(Enemy::betty(w * 0.5, -150.0, 0.0));
+                }
+            }
+            Formation::Dive => {
+                for i in 0..6 {
+                    self.enemies.push(Enemy::val(
+                        self.rng.range(60.0, w - 60.0),
+                        -35.0 - i as f32 * 46.0,
+                        i as f32 * 0.18,
                     ));
                 }
-                for i in -2..=2 {
+                for i in -1i32..=1 {
                     self.enemies.push(Enemy::zero(
-                        w * 0.5 + i as f32 * 42.0,
-                        -130.0,
+                        w * 0.5 + i as f32 * 120.0,
+                        -120.0,
+                        i as f32 * 0.4,
+                    ));
+                }
+            }
+            Formation::Convoy => {
+                for i in -1i32..=1 {
+                    self.enemies.push(Enemy::betty(
+                        w * 0.5 + i as f32 * 110.0,
+                        -55.0 - (i.abs() as f32) * 26.0,
+                        i as f32 * 0.5,
+                    ));
+                }
+                for i in -2i32..=2 {
+                    self.enemies.push(Enemy::zero(
+                        w * 0.5 + i as f32 * 46.0,
+                        -150.0,
                         i as f32 * 0.3,
                     ));
                 }
             }
-            _ => {
-                for i in 0..5 {
-                    self.enemies.push(Enemy::val(
-                        self.rng.range(50.0, w - 50.0),
-                        -35.0 - i as f32 * 58.0,
-                        i as f32 * 0.22,
-                    ));
-                }
+        }
+
+        for enemy in &mut self.enemies[first_new..] {
+            if self.rng.chance(config.elite_chance) {
+                enemy.make_elite();
             }
         }
     }
@@ -436,13 +589,22 @@ impl Game {
                         Color::new(1.0, 0.45, 0.25, 1.0),
                         170.0,
                     );
-                    if self.rng.chance(0.13) {
-                        let kind = match self.rng.irange(0, 9) {
-                            0 | 1 => PickupKind::Power,
-                            2 => PickupKind::Shield,
-                            3 => PickupKind::Speed,
-                            4 => PickupKind::Life,
-                            _ => PickupKind::Power,
+                    let drop_chance = if enemy.is_elite() { 1.0 } else { 0.13 };
+                    if self.rng.chance(drop_chance) {
+                        let kind = if enemy.is_elite() {
+                            match self.rng.irange(0, 2) {
+                                0 => PickupKind::Power,
+                                1 => PickupKind::Life,
+                                _ => PickupKind::Shield,
+                            }
+                        } else {
+                            match self.rng.irange(0, 9) {
+                                0 | 1 => PickupKind::Power,
+                                2 => PickupKind::Shield,
+                                3 => PickupKind::Speed,
+                                4 => PickupKind::Life,
+                                _ => PickupKind::Power,
+                            }
                         };
                         self.pickups.push(Pickup::new(enemy.pos, kind));
                     }
@@ -452,9 +614,10 @@ impl Game {
         }
     }
 
-    /// Returns true when the boss just died.
-    fn resolve_boss_bullets(&mut self) -> bool {
+    /// Returns `(defeated, just_enraged)` for the current boss.
+    fn resolve_boss_bullets(&mut self) -> (bool, bool) {
         let mut defeated = false;
+        let mut just_enraged = false;
         if let Some(boss) = self.boss.as_mut() {
             for bullet in self
                 .bullets
@@ -473,6 +636,9 @@ impl Game {
                         Color::new(1.0, 0.9, 0.45, 1.0),
                         70.0,
                     );
+                    if boss.check_enrage() {
+                        just_enraged = true;
+                    }
                     if boss.hp == 0 {
                         defeated = true;
                         break;
@@ -480,7 +646,7 @@ impl Game {
                 }
             }
         }
-        defeated
+        (defeated, just_enraged)
     }
 
     fn resolve_damage(&mut self) {
@@ -601,7 +767,7 @@ impl Game {
         let w = screen_width();
         let h = screen_height();
 
-        let palette = stage_palette(self.stage);
+        let palette = stage_config(self.stage).palette;
         clear_background(palette.base);
         self.draw_background(w, h, palette);
 

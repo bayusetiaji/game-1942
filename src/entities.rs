@@ -272,8 +272,10 @@ pub struct Enemy {
     pattern: Pattern,
     sway_amp: f32,
     sway_freq: f32,
+    drift_x: f32,
     dive_delay: f32,
     shoot_timer: f32,
+    elite: bool,
 }
 
 impl Enemy {
@@ -291,8 +293,10 @@ impl Enemy {
             pattern: Pattern::Formation,
             sway_amp: 16.0,
             sway_freq: 1.7,
+            drift_x: 0.0,
             dive_delay: 0.0,
             shoot_timer: 1.2 + phase * 0.2,
+            elite: false,
         }
     }
 
@@ -310,8 +314,10 @@ impl Enemy {
             pattern: Pattern::Sine,
             sway_amp: 26.0,
             sway_freq: 0.9,
+            drift_x: 0.0,
             dive_delay: 0.0,
             shoot_timer: 1.0 + phase * 0.1,
+            elite: false,
         }
     }
 
@@ -329,9 +335,47 @@ impl Enemy {
             pattern: Pattern::Dive,
             sway_amp: 0.0,
             sway_freq: 0.0,
+            drift_x: 0.0,
             dive_delay: delay,
             shoot_timer: 999.0,
+            elite: false,
         }
+    }
+
+    /// Zero that enters from the side and drifts inward for pincer waves.
+    pub fn flanker(x: f32, y: f32, dir: f32) -> Self {
+        Self {
+            pos: Vec2::new(x, y),
+            kind: EnemyKind::Zero,
+            hp: 2,
+            radius: 14.0,
+            score: 200,
+            dead: false,
+            base_x: x,
+            age: 0.0,
+            phase: 0.0,
+            pattern: Pattern::Formation,
+            sway_amp: 10.0,
+            sway_freq: 1.2,
+            drift_x: dir * 58.0,
+            dive_delay: 0.0,
+            shoot_timer: 1.0,
+            elite: false,
+        }
+    }
+
+    pub fn make_elite(&mut self) {
+        if self.elite {
+            return;
+        }
+        self.elite = true;
+        self.hp = self.hp.saturating_add(2);
+        self.radius += 2.0;
+        self.score *= 2;
+    }
+
+    pub fn is_elite(&self) -> bool {
+        self.elite
     }
 
     pub fn update(
@@ -344,6 +388,7 @@ impl Enemy {
         rng: &mut Rng,
     ) {
         self.age += dt;
+        self.base_x += self.drift_x * dt;
 
         match self.pattern {
             Pattern::Formation => {
@@ -403,7 +448,13 @@ impl Enemy {
             EnemyKind::Betty => (Sprite::Betty, 48.0),
             EnemyKind::Val => (Sprite::Val, 34.0),
         };
-        atlas.draw(sprite, self.pos, vec2(size, size), 0.0, WHITE);
+        let size = if self.elite { size + 4.0 } else { size };
+        let tint = if self.elite {
+            Color::new(1.0, 0.82, 0.35, 1.0)
+        } else {
+            WHITE
+        };
+        atlas.draw(sprite, self.pos, vec2(size, size), 0.0, tint);
     }
 }
 
@@ -639,6 +690,7 @@ pub struct Boss {
     dir: f32,
     entering: bool,
     shoot_timer: f32,
+    enraged: bool,
 }
 
 impl Boss {
@@ -655,11 +707,24 @@ impl Boss {
             dir: 1.0,
             entering: true,
             shoot_timer: 1.0,
+            enraged: false,
         }
     }
 
     pub fn name(&self) -> &'static str {
         self.kind.name()
+    }
+
+    /// Flips once when the boss drops to half health.
+    pub fn check_enrage(&mut self) -> bool {
+        if self.enraged || self.hp == 0 {
+            return false;
+        }
+        if self.hp <= self.max_hp / 2 {
+            self.enraged = true;
+            return true;
+        }
+        false
     }
 
     fn fire_fan(&self, bullets: &mut Vec<Bullet>, count: u32, spread: f32, speed: f32) {
@@ -723,7 +788,8 @@ impl Boss {
             return;
         }
 
-        self.pos.x += self.dir * self.kind.speed() * dt;
+        let speed = self.kind.speed() * if self.enraged { 1.35 } else { 1.0 };
+        self.pos.x += self.dir * speed * dt;
         if self.pos.x > w - 60.0 {
             self.pos.x = w - 60.0;
             self.dir = -1.0;
@@ -734,35 +800,46 @@ impl Boss {
 
         self.shoot_timer -= dt;
         if self.shoot_timer <= 0.0 {
-            let phase = (self.age / self.kind.phase_time()) as u8 % 4;
-            match self.kind {
-                BossKind::Ironclad => match phase {
-                    0 => self.fire_fan(bullets, 5, 17.0, 165.0),
-                    1 => self.fire_aimed(bullets, player, 2, 24.0, 190.0, rng),
-                    2 => self.fire_ring(bullets, 8, 145.0, 0.0),
-                    _ => self.fire_fan(bullets, 5, 17.0, 165.0),
-                },
-                BossKind::SkyFortress => match phase {
-                    0 => self.fire_fan(bullets, 7, 13.0, 150.0),
-                    1 => self.fire_aimed(bullets, player, 3, 16.0, 205.0, rng),
-                    2 => self.fire_ring(bullets, 12, 130.0, 15.0),
-                    _ => self.fire_aimed(bullets, player, 2, 10.0, 220.0, rng),
-                },
-                BossKind::Serpent => match phase {
-                    0 => self.fire_spiral(bullets, 6, 160.0),
-                    1 => self.fire_aimed(bullets, player, 2, 20.0, 210.0, rng),
-                    2 => self.fire_fan(bullets, 5, 22.0, 170.0),
-                    _ => self.fire_spiral(bullets, 8, 145.0),
-                },
-                BossKind::Leviathan => match phase {
-                    0 => self.fire_ring(bullets, 10, 135.0, 0.0),
-                    1 => self.fire_fan(bullets, 9, 12.0, 175.0),
-                    2 => self.fire_spiral(bullets, 10, 150.0),
-                    _ => self.fire_aimed(bullets, player, 4, 14.0, 215.0, rng),
-                },
+            let phase_time = self.kind.phase_time() * if self.enraged { 0.7 } else { 1.0 };
+            let phase = (self.age / phase_time) as u8 % 4;
+            if self.enraged {
+                match phase {
+                    0 => self.fire_ring(bullets, 12, 165.0, self.age * 45.0),
+                    1 => self.fire_aimed(bullets, player, 4, 14.0, 220.0, rng),
+                    2 => self.fire_spiral(bullets, 10, 170.0),
+                    _ => self.fire_fan(bullets, 9, 11.0, 190.0),
+                }
+            } else {
+                match self.kind {
+                    BossKind::Ironclad => match phase {
+                        0 => self.fire_fan(bullets, 5, 17.0, 165.0),
+                        1 => self.fire_aimed(bullets, player, 2, 24.0, 190.0, rng),
+                        2 => self.fire_ring(bullets, 8, 145.0, 0.0),
+                        _ => self.fire_fan(bullets, 5, 17.0, 165.0),
+                    },
+                    BossKind::SkyFortress => match phase {
+                        0 => self.fire_fan(bullets, 7, 13.0, 150.0),
+                        1 => self.fire_aimed(bullets, player, 3, 16.0, 205.0, rng),
+                        2 => self.fire_ring(bullets, 12, 130.0, 15.0),
+                        _ => self.fire_aimed(bullets, player, 2, 10.0, 220.0, rng),
+                    },
+                    BossKind::Serpent => match phase {
+                        0 => self.fire_spiral(bullets, 6, 160.0),
+                        1 => self.fire_aimed(bullets, player, 2, 20.0, 210.0, rng),
+                        2 => self.fire_fan(bullets, 5, 22.0, 170.0),
+                        _ => self.fire_spiral(bullets, 8, 145.0),
+                    },
+                    BossKind::Leviathan => match phase {
+                        0 => self.fire_ring(bullets, 10, 135.0, 0.0),
+                        1 => self.fire_fan(bullets, 9, 12.0, 175.0),
+                        2 => self.fire_spiral(bullets, 10, 150.0),
+                        _ => self.fire_aimed(bullets, player, 4, 14.0, 215.0, rng),
+                    },
+                }
             }
             let (lo, hi) = self.kind.fire_interval();
-            self.shoot_timer = rng.range(lo, hi);
+            let scale = if self.enraged { 0.75 } else { 1.0 };
+            self.shoot_timer = rng.range(lo * scale, hi * scale);
         }
     }
 
@@ -770,12 +847,17 @@ impl Boss {
         let pulse = 0.5 + 0.5 * (self.age * 6.0).sin();
         let size = 100.0;
         atlas.draw(self.kind.sprite(), self.pos, vec2(size, size), 0.0, WHITE);
+        let core_tint = if self.enraged {
+            Color::new(1.0, 0.38, 0.22, 1.0)
+        } else {
+            self.kind.core_tint()
+        };
         atlas.draw(
             Sprite::BossCore,
             self.pos,
             vec2(30.0 + pulse * 7.0, 30.0 + pulse * 7.0),
             0.0,
-            self.kind.core_tint(),
+            core_tint,
         );
     }
 }
