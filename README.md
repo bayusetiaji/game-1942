@@ -33,7 +33,7 @@ Gamepad dibaca lewat `gilrs` (mendukung hotplug dan mapping SDL). Keyboard tetap
 | `Select` | On/off suara |
 | `Home` | Kembali ke title |
 
-Layar title menampilkan status `GAMEPAD: CONNECTED` atau `NOT FOUND`. Arah D-pad dibaca dari tombol **dan** axis hat; sumbu Y hat dinormalisasi karena konvensinya terbalik terhadap stick analog.
+Layar title menampilkan status `GAMEPAD: CONNECTED` atau `NOT FOUND`. Keempat arah D-pad dibaca dari tombol **dan** axis hat. Sumbu Y (hat maupun stick analog kiri) dinormalisasi supaya **atas = -1, bawah = +1**; ini juga menangani controller PS3 yang melaporkan stick terbalik.
 
 Kalau ada arah/tombol yang masih aneh, jalankan dengan debug:
 
@@ -46,7 +46,7 @@ Debug akan mencetak event/axis controller dan aktivitas audio ke stderr. Kalau c
 
 ## Fitur yang sudah ada
 
-- Laut parallax bergulir + pulau-pulau.
+- Latar bergulir dengan palet berbeda tiap stage, rumput, dan awan acak.
 - Musuh bergaya WWII: **Zero** (formasi V/barisan), **Betty** (bomber twin-engine, spread 3 arah), **Val** (dive bomber yang menyusul pemain).
 - Musuh bisa menembak aim ke pemain.
 - Power-up: `P` (naikkan level tembakan), `S` (shield), `V` (speed), `1UP`.

@@ -40,7 +40,7 @@ const LOOP_BUTTONS: [Button; 4] = [
     Button::LeftTrigger,
     Button::LeftTrigger2,
 ];
-const ALL_BUTTONS: [Button; 14] = [
+const ALL_BUTTONS: [Button; 15] = [
     Button::South,
     Button::East,
     Button::West,
@@ -55,6 +55,7 @@ const ALL_BUTTONS: [Button; 14] = [
     Button::DPadLeft,
     Button::DPadRight,
     Button::DPadUp,
+    Button::DPadDown,
 ];
 
 pub struct GameInput {
@@ -156,9 +157,11 @@ impl GameInput {
                 let hat_x = deadzone(pad.value(Axis::DPadX));
                 let hat_y = deadzone(pad.value(Axis::DPadY));
 
-                // gilrs uses +1 = up for DPadY, but -1 = up for stick Y.
+                // Screen Y grows downward. gilrs reports +1 = up for DPadY,
+                // and this backend also reports +1 = up on the PS3 stick, so
+                // negate both to keep up = -1 for the player.
                 input.move_x += stick_x + hat_x;
-                input.move_y += stick_y - hat_y;
+                input.move_y -= stick_y + hat_y;
 
                 let held: HashSet<Button> = ALL_BUTTONS
                     .iter()
