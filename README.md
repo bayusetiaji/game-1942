@@ -24,6 +24,8 @@ cargo run
 
 Gamepad dibaca lewat `gilrs` (mendukung hotplug dan mapping SDL). Keyboard tetap bisa dipakai bersamaan.
 
+Disarankan controller **Xbox / XInput-compatible** karena mapping-nya paling stabil di Windows. Controller PS3/DirectInput juga bisa dipakai, tetapi kalau ada arah atau tombol yang aneh, coba driver XInput atau mapping `SDL_GAMECONTROLLERCONFIG`.
+
 | Tombol gamepad | Aksi |
 | --- | --- |
 | D-pad / left stick | Gerakkan pesawat (stick analog juga mendukung kecepatan bertahap) |
