@@ -8,6 +8,31 @@ use crate::util::{Rng, clamp, direction, rotate, with_alpha};
 const LOOP_TIME: f32 = 0.42;
 const LOOP_COOLDOWN: f32 = 1.5;
 
+/// Who fired a friendly bullet. Enemy bullets have no owner. Keeping this on
+/// the bullet itself is what makes the optional score race possible: a kill
+/// is credited to the pilot who landed the last hit.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+    P1,
+    P2,
+}
+
+impl Owner {
+    pub fn label(self) -> &'static str {
+        match self {
+            Owner::P1 => "P1",
+            Owner::P2 => "P2",
+        }
+    }
+
+    pub fn tint(self) -> Color {
+        match self {
+            Owner::P1 => Color::new(1.0, 1.0, 1.0, 1.0),
+            Owner::P2 => Color::new(0.55, 0.85, 1.0, 1.0),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Bullets
 // ---------------------------------------------------------------------------
@@ -18,16 +43,18 @@ pub struct Bullet {
     pub radius: f32,
     pub friendly: bool,
     pub damage: u8,
+    pub owner: Option<Owner>,
 }
 
 impl Bullet {
-    pub fn player(pos: Vec2, vel: Vec2) -> Self {
+    pub fn player(pos: Vec2, vel: Vec2, owner: Owner) -> Self {
         Self {
             pos,
             vel,
             radius: 3.5,
             friendly: true,
             damage: 1,
+            owner: Some(owner),
         }
     }
 
@@ -38,6 +65,7 @@ impl Bullet {
             radius: 4.0,
             friendly: false,
             damage: 1,
+            owner: None,
         }
     }
 
@@ -57,7 +85,8 @@ impl Bullet {
             Sprite::BulletEnemy
         };
         let size = if self.friendly { 13.0 } else { 16.0 };
-        atlas.draw(sprite, self.pos, vec2(size, size), 0.0, WHITE);
+        let tint = self.owner.map_or(WHITE, Owner::tint);
+        atlas.draw(sprite, self.pos, vec2(size, size), 0.0, tint);
     }
 }
 
@@ -102,6 +131,7 @@ impl Player {
         w: f32,
         h: f32,
         input: InputSnapshot,
+        owner: Owner,
         audio: &Audio,
         bullets: &mut Vec<Bullet>,
     ) {
@@ -114,7 +144,14 @@ impl Player {
             self.respawn_timer -= dt;
             if self.respawn_timer <= 0.0 && self.lives > 0 {
                 self.alive = true;
-                self.pos = Vec2::new(w * 0.5, h - 70.0);
+                // P2 respawns slightly to the side so the two ships never
+                // stack exactly on top of each other in race mode.
+                let spawn_x = if owner == Owner::P2 {
+                    w * 0.5 + 28.0
+                } else {
+                    w * 0.5
+                };
+                self.pos = Vec2::new(spawn_x.min(w - self.radius), h - 70.0);
                 self.invuln = 2.0;
             }
             return;
@@ -153,44 +190,64 @@ impl Player {
         }
 
         if input.fire && self.shoot_cd <= 0.0 {
-            self.fire(bullets);
+            self.fire(bullets, owner);
             self.shoot_cd = 0.14;
             audio.play(Sfx::Shoot);
         }
     }
 
-    fn fire(&self, bullets: &mut Vec<Bullet>) {
+    fn fire(&self, bullets: &mut Vec<Bullet>, owner: Owner) {
         let x = self.pos.x;
         let y = self.pos.y - 16.0;
         let speed = 430.0;
 
         match self.power {
             1 => {
-                bullets.push(Bullet::player(Vec2::new(x, y), Vec2::new(0.0, -speed)));
+                bullets.push(Bullet::player(
+                    Vec2::new(x, y),
+                    Vec2::new(0.0, -speed),
+                    owner,
+                ));
             }
             2 => {
                 for dx in [-6.0, 6.0] {
-                    bullets.push(Bullet::player(Vec2::new(x + dx, y), Vec2::new(0.0, -speed)));
+                    bullets.push(Bullet::player(
+                        Vec2::new(x + dx, y),
+                        Vec2::new(0.0, -speed),
+                        owner,
+                    ));
                 }
             }
             _ => {
                 for dx in [-7.0, 7.0] {
-                    bullets.push(Bullet::player(Vec2::new(x + dx, y), Vec2::new(0.0, -speed)));
+                    bullets.push(Bullet::player(
+                        Vec2::new(x + dx, y),
+                        Vec2::new(0.0, -speed),
+                        owner,
+                    ));
                 }
                 for side in [-1.0, 1.0] {
                     let dir = direction(Vec2::new(x, y), Vec2::new(x + side * 70.0, y - 100.0));
                     bullets.push(Bullet::player(
                         Vec2::new(x + side * 10.0, y),
                         Vec2::new(dir.x * speed, dir.y * speed),
+                        owner,
                     ));
                 }
             }
         }
     }
 
+    /// A player can only take damage when flying and not protected. Enemy
+    /// shots pass through an invulnerable ship so the other pilot can still be
+    /// hit in race mode.
+    pub fn can_be_hit(&self) -> bool {
+        self.alive && self.invuln <= 0.0 && self.loop_timer <= 0.0
+    }
+
     /// Returns true when the hit actually costs a life.
     pub fn hit(&mut self) -> bool {
-        if !self.alive || self.invuln > 0.0 || self.loop_timer > 0.0 {
+        if !self.can_be_hit() {
             return false;
         }
         self.lives = self.lives.saturating_sub(1);
@@ -200,8 +257,15 @@ impl Player {
         true
     }
 
-    pub fn draw(&self, atlas: &Atlas) {
+    pub fn draw(&self, atlas: &Atlas, owner: Owner) {
         if !self.alive {
+            // A pilot with no lives left is frozen in place as a dark wreck.
+            // A pilot who still has lives is mid-respawn and stays hidden.
+            if self.lives == 0 {
+                let base = owner.tint();
+                let ghost = Color::new(base.r * 0.35, base.g * 0.38, base.b * 0.42, 0.5);
+                atlas.draw(Sprite::Player, self.pos, vec2(42.0, 42.0), 0.0, ghost);
+            }
             return;
         }
         let alpha = if self.invuln > 0.0 && (self.invuln * 10.0) as i32 % 2 == 0 {
@@ -214,10 +278,11 @@ impl Player {
         } else {
             0.0
         };
-        let tint = Color::new(1.0, 1.0, 1.0, alpha);
+        let base = owner.tint();
+        let tint = Color::new(base.r, base.g, base.b, alpha);
 
         if self.loop_timer > 0.0 {
-            atlas.draw(Sprite::PlayerGlow, self.pos, vec2(62.0, 62.0), 0.0, WHITE);
+            atlas.draw(Sprite::PlayerGlow, self.pos, vec2(62.0, 62.0), 0.0, tint);
         }
 
         atlas.draw(Sprite::Player, self.pos, vec2(42.0, 42.0), rot, tint);

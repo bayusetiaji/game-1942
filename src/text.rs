@@ -19,6 +19,13 @@ impl TextStyle {
     /// the glyphs (macroquad normally treats `y` as the baseline, which makes
     /// text creep upward into panel borders). A dark shadow keeps it readable
     /// over explosions and the moving sea.
+    /// Like `centered`, but `cy` is the vertical centre of the glyphs. Used
+    /// for menu labels that sit inside a box.
+    pub fn centered_middle(&self, text: &str, cx: f32, cy: f32, size: u16, color: Color) {
+        let dims = measure_text(text, Some(&self.arcade), size, 1.0);
+        self.centered(text, cx, cy - dims.height * 0.5, size, color);
+    }
+
     pub fn centered(&self, text: &str, cx: f32, y: f32, size: u16, color: Color) {
         let dims = measure_text(text, Some(&self.arcade), size, 1.0);
         let x = cx - dims.width * 0.5;
