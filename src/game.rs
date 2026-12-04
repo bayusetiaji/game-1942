@@ -479,6 +479,7 @@ impl Game {
             self.audio.play(Sfx::Explosion);
             self.audio.play(Sfx::Clear);
             self.banner = Some((format!("STAGE {} CLEAR!", self.stage - 1), 2.2));
+            self.refill_lives_for_new_stage();
             self.state = State::StageClear(2.2);
         }
 
@@ -487,6 +488,34 @@ impl Game {
             .retain(|e| !e.dead && e.pos.y < h + 80.0 && e.pos.x > -100.0 && e.pos.x < w + 100.0);
         self.pickups.retain(|p| !p.is_taken() && p.pos.y < h + 40.0);
         self.particles.retain(|p| p.is_alive());
+    }
+
+    /// Each new stage starts with full lives for pilots who are still in the
+    /// run. Eliminated pilots remain frozen until the game-over screen.
+    fn refill_lives_for_new_stage(&mut self) {
+        let w = screen_width();
+        let h = screen_height();
+        let fresh = Player::new(w, h);
+        let max_lives = fresh.lives;
+
+        if self.p1.lives > 0 {
+            self.p1.lives = max_lives;
+            self.p1.respawn_timer = 0.0;
+            self.p1.alive = true;
+            self.p1.invuln = self.p1.invuln.max(1.0);
+        }
+        if let Some(p2) = self.p2.as_mut() {
+            if p2.lives > 0 {
+                p2.lives = max_lives;
+                p2.respawn_timer = 0.0;
+                p2.alive = true;
+                p2.invuln = p2.invuln.max(1.0);
+                // Keep P2 separated from P1 for the first frame of the stage.
+                self.p1.pos.x = (w * 0.5 - 28.0).max(self.p1.radius);
+                p2.pos.x = (w * 0.5 + 28.0).min(w - p2.radius);
+                p2.pos.y = h - 70.0;
+            }
+        }
     }
 
     fn spawn_wave(&mut self, w: f32) {
